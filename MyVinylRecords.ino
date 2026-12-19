@@ -40,7 +40,6 @@ constexpr uint16_t RecordPageSelectionBoxWidth{240};
 constexpr uint16_t RecordPageSelectionBoxHeight{14};
 constexpr uint16_t RecordPageSelectionStep{16};
 constexpr uint16_t RecordPageSelectionBoxInitialRectY{202};
-constexpr uint16_t TotalCountY{285};
 constexpr uint16_t ConnectingToWiFiY{283};
 
 enum class RecordPageSelection {
@@ -52,10 +51,12 @@ enum class RecordPageSelection {
 RecordPageSelection recordPageSelection{RecordPageSelection::Exit};
 WiFiUDP ntpUDP;
 NTPClient timeClient(ntpUDP, "fi.pool.ntp.org", 7200, 60000);
-Records *pRecords;
-Records twelveRecords("12 Inch Vinyl Records", TFT_ORANGE, TFT_MAROON, "12.txt", 200);
-Records tenRecords("10 Inch Vinyl Records", TFT_GREEN, TFT_PURPLE, "10.txt", 50);
-Records sevenRecords("7 Inch Vinyl Records", TFT_SKYBLUE, TFT_NAVY, "7.txt", 150);
+
+Records *pRecords = NULL;
+Records *pTwelveRecords = NULL;
+Records *pTenRecords = NULL;
+Records *pSevenRecords = NULL;
+Records *pCDRecords = NULL;
 TFT_eSPI tft = TFT_eSPI();
 bool bButtonPressed{false};
 bool bShowingRecordPage{false};
@@ -64,7 +65,6 @@ int32_t iRectYRecordPage{RecordPageSelectionBoxInitialRectY};
 int32_t iSelectedIndex{0};
 int32_t iSelectedIndexScreen{0};
 std::string strDate{"n/a"};
-
 
 std::pair<std::string,std::string> readWiFiSettings()
 {
@@ -139,6 +139,11 @@ void setup(void) {
   tft.fillScreen(TFT_WHITE); 
   tft.setSwapBytes(true);
   tft.pushImage(0, 0, START_IMAGE_WIDTH, START_IMAGE_HEIGHT, start_image);
+
+  tft.setCursor(14, 250, 2);
+  tft.setTextColor(TFT_WHITE);
+  tft.print(">> Hold button for CD records <<"); 
+
   tft.setTextSize(1);
   tft.setCursor(5, ConnectingToWiFiY, 1);
 
@@ -152,9 +157,6 @@ void setup(void) {
   tft.print("Connecting to WiFi.");
 
   auto wifiSettings = readWiFiSettings();
-
-  // This is to enable back faster screen updating after SD card operations
-  SPI.beginTransaction({40000000, MSBFIRST, SPI_MODE0});
 
   uint8_t retries{ConnectionRetries};
   WiFi.begin(wifiSettings.first.c_str(), wifiSettings.second.c_str());
@@ -211,7 +213,25 @@ void setup(void) {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);  
 
-  pRecords = &twelveRecords;
+  // show cd records if some of the buttons are pressed and hold during startup
+  if (analogRead(A0) < 400) {    
+    static Records CDs("CD Records", TFT_YELLOW, TFT_DARKCYAN, "cd.txt", 200);
+    pCDRecords = &CDs;
+    pRecords = pCDRecords;
+  }
+  else {    
+    static Records twelveRecords("12 Inch Vinyl Records", TFT_ORANGE, TFT_MAROON, "12.txt", 200);
+    static Records tenRecords("10 Inch Vinyl Records", TFT_GREEN, TFT_PURPLE, "10.txt", 50);
+    static Records sevenRecords("7 Inch Vinyl Records", TFT_SKYBLUE, TFT_NAVY, "7.txt", 150);
+    pTwelveRecords = &twelveRecords;
+    pTenRecords = &tenRecords;
+    pSevenRecords = &sevenRecords;
+    pRecords = pTwelveRecords;
+  }
+
+  // This is to enable back faster screen updating after SD card operations
+  SPI.beginTransaction({40000000, MSBFIRST, SPI_MODE0});
+
   printFirstPage();
 }
 
@@ -245,19 +265,7 @@ void showRecordPage(int32_t index)
   tft.println(">> Add 1");
   tft.setCursor(7, tft.getCursorY(), 2);
   tft.println(">> Add 2");
-  tft.setCursor(7, TotalCountY, 2);
-  tft.setTextColor(TFT_RED);
-  tft.println("Total listening count of all records:");
-  tft.setCursor(7, tft.getCursorY(), 2);
-  tft.print(std::to_string(twelveRecords.getTotalCount() + tenRecords.getTotalCount() + sevenRecords.getTotalCount()).c_str());
-  tft.print(" (12\": ");
-  tft.print(std::to_string(twelveRecords.getTotalCount()).c_str());
-  tft.print(", 10\": ");
-  tft.print(std::to_string(tenRecords.getTotalCount()).c_str());
-  tft.print(", 7\": ");
-  tft.print(std::to_string(sevenRecords.getTotalCount()).c_str());
-  tft.print(")");
-
+  
   iRectYRecordPage = RecordPageSelectionBoxInitialRectY;
   tft.drawRoundRect(0, iRectYRecordPage, RecordPageSelectionBoxWidth, RecordPageSelectionBoxHeight, 4, TFT_RED);
 }
@@ -469,14 +477,16 @@ void processOkButton()
     showRecordPage(iSelectedIndex -1 );
   }
   else {
-    if (pRecords == &twelveRecords) {
-      pRecords = &tenRecords;
-    }
-    else if (pRecords == &tenRecords) {
-      pRecords = &sevenRecords;
-    }
-    else if (pRecords == &sevenRecords) {
-      pRecords = &twelveRecords;
+    if (pCDRecords == NULL) {
+      if (pRecords == pTwelveRecords) {
+        pRecords = pTenRecords;      
+      }
+      else if (pRecords == pTenRecords) {
+        pRecords = pSevenRecords;
+      }
+      else if (pRecords == pSevenRecords) {
+        pRecords = pTwelveRecords;
+      }
     }
 
     printFirstPage();

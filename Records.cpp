@@ -53,8 +53,8 @@ void Records::readFile()
   std::string strTemp{""};
   std::string strArtist{""};
   std::string strAlbum{""};
-  int32_t iCount{-1};
   std::string strDate{""};
+  int32_t iCount{-1};
   fs::File file;  
 
   file = SD.open(m_strFile.c_str());

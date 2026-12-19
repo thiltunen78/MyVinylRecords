@@ -19,7 +19,7 @@ public:
     std::string strAlbum;
     uint16_t uCount;
     std::string strLastPlayedDate;
-    std::string strNotes;
+    std::string strNotes;    
   };
 
   Records(std::string strTitle, int32_t iColor1, int32_t iColor2, std::string strFile, uint16_t uReserve);
